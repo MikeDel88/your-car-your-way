@@ -1,0 +1,46 @@
+services:
+    db:
+        image: postgres:16
+        environment:
+            POSTGRES_USER: ${POSTGRES_USER}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+            POSTGRES_DB: ${POSTGRES_DB}
+        ports:
+            - "5432:5432"
+        volumes:
+            - ./back/src/main/resources/schema.sql:/docker-entrypoint-initdb.d/1-schema.sql
+            - ./back/src/main/resources/data.sql:/docker-entrypoint-initdb.d/2-data.sql
+
+    ollama:
+        image: ollama/ollama
+        ports:
+            - "11434:11434"
+        volumes:
+            - ollama_data:/root/.ollama
+
+    ollama-pull:
+        image: ollama/ollama
+        depends_on:
+            - ollama
+        environment:
+            OLLAMA_HOST: ollama:11434
+            OLLAMA_MODEL: ${OLLAMA_MODEL}
+        entrypoint: ["/bin/sh", "-c", "sleep 2 && ollama pull $$OLLAMA_MODEL"]
+
+    backend:
+        build: ./back
+        environment:
+            DB_HOST: db
+            DB_NAME: ${POSTGRES_DB}
+            DB_USERNAME: ${POSTGRES_USER}
+            DB_PASSWORD: ${POSTGRES_PASSWORD}
+            OLLAMA_HOST: ollama
+            OLLAMA_MODEL: ${OLLAMA_MODEL}
+        ports:
+            - "8080:8080"
+        depends_on:
+            - db
+            - ollama-pull
+
+volumes:
+    ollama_data:
