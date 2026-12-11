@@ -14,7 +14,7 @@ INSERT INTO agency_contact (agency_id, email, phone) VALUES
     ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'contact@agence-lyon.ycyw.example', '+33 4 12 34 56 78')
 ON CONFLICT (agency_id) DO NOTHING;
 
-INSERT INTO reservation (id, status, account_id, agency_id) VALUES
-    ('RES-123', 'ongoing', '11111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
-    ('RES-456', 'confirmed', '22222222-2222-2222-2222-222222222222', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')
+INSERT INTO reservation (id, status, account_id, agency_id, start_date, end_date) VALUES
+    ('RES-123', 'ongoing', '11111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-12-24 09:00:00', '2026-12-31 17:00:00'),
+    ('RES-456', 'confirmed', '22222222-2222-2222-2222-222222222222', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '2027-02-02 12:10:00', '2027-03-30 21:30:00')
 ON CONFLICT (id) DO NOTHING;

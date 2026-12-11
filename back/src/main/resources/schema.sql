@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS agency_contact (
 CREATE TABLE IF NOT EXISTS reservation (
     id          TEXT PRIMARY KEY,
     status      TEXT NOT NULL,
+    start_date  DATETIME NOT NULL,
+    end_date    DATETIME NOT NULL,
     account_id  UUID REFERENCES account(id),
     agency_id   UUID REFERENCES agency(id)
 );
