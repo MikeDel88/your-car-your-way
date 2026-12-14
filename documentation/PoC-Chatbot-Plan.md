@@ -90,6 +90,8 @@ CREATE TABLE agency_contact (
 CREATE TABLE reservation (
     id          TEXT PRIMARY KEY,
     status      TEXT NOT NULL,
+    start_date  TIMESTAMP NOT NULL,
+    end_date    TIMESTAMP NOT NULL,
     account_id  UUID REFERENCES account(id),
     agency_id   UUID REFERENCES agency(id)
 );
@@ -99,11 +101,11 @@ CREATE TABLE reservation (
 
 Données de démo (`data.sql`), chargées automatiquement au démarrage (`spring.sql.init.mode: always`), volontairement sur **plusieurs comptes, réservations et agences distinctes** pour pouvoir tester l'isolation des données (§6, §11) :
 
-| Compte | Réservation | Statut | Agence (contact) |
-|---|---|---|---|
-| Compte A — `demo@ycyw.example` (« Jeanne Dupont »), compte « incarné » par le front (§9) | `RES-123` | `ongoing` | Agence Paris (email/téléphone A) |
-| Compte B — `autre.client@ycyw.example` (« Marc Durand ») | `RES-456` | `confirmed` | Agence Lyon (email/téléphone B, différents de l'agence A) |
-| Compte C — `sans.reservation@ycyw.example` | *(aucune)* | — | — |
+| Compte | Réservation | Statut | Dates | Agence (contact) |
+|---|---|---|---|---|
+| Compte A — `demo@ycyw.example` (« Jeanne Dupont »), compte « incarné » par le front (§9) | `RES-123` | `ongoing` | 24/12/2026 09:00 → 31/12/2026 17:00 | Agence Paris (email/téléphone A) |
+| Compte B — `autre.client@ycyw.example` (« Marc Durand ») | `RES-456` | `confirmed` | 02/02/2027 12:10 → 30/03/2027 21:30 | Agence Lyon (email/téléphone B, différents de l'agence A) |
+| Compte C — `sans.reservation@ycyw.example` | *(aucune)* | — | — | — |
 
 Le compte C (sans réservation en cours) sert à forcer la branche « aucune agence identifiable » (escalade vers le support, §7) ; le compte B n'est **jamais** celui incarné par le front — il n'existe que pour vérifier, côté sécurité, qu'il n'est jamais exposé à la place du compte A (§6, §11).
 
