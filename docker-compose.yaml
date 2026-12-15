@@ -42,5 +42,12 @@ services:
             - db
             - ollama-pull
 
+    front:
+        build: ./front
+        ports:
+            - "4200:80"
+        depends_on:
+            - backend
+
 volumes:
     ollama_data:
