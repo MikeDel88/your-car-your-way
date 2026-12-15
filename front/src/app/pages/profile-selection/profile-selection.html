@@ -1,0 +1,26 @@
+<app-page-container>
+  <div class="w-full max-w-2xl text-center">
+    <app-logo [large]="true" />
+    <h1 class="mt-4 text-3xl font-semibold text-gray-900">Bienvenue sur Your Car Your Way</h1>
+
+    <div class="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2">
+      <button
+        type="button"
+        (click)="selectProfile('client')"
+        class="group flex flex-col items-center gap-3 rounded-2xl border border-gray-200 bg-white p-8 shadow-sm transition hover:border-blue-500 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+      >
+        <span class="text-4xl" aria-hidden="true">🧑</span>
+        <span class="text-xl font-medium text-gray-900">Je suis un client</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="selectProfile('agence')"
+        class="group flex flex-col items-center gap-3 rounded-2xl border border-gray-200 bg-white p-8 shadow-sm transition hover:border-blue-500 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+      >
+        <span class="text-4xl" aria-hidden="true">🏢</span>
+        <span class="text-xl font-medium text-gray-900">Je suis une agence</span>
+      </button>
+    </div>
+  </div>
+</app-page-container>
