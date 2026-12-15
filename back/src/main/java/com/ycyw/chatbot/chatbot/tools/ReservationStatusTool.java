@@ -1,0 +1,43 @@
+package com.ycyw.chatbot.chatbot.tools;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.ai.tool.annotation.Tool;
+
+import com.ycyw.chatbot.chatbot.data.Reservation;
+import com.ycyw.chatbot.chatbot.data.ReservationRepository;
+
+import lombok.Getter;
+
+public class ReservationStatusTool {
+
+    private final ReservationRepository reservationRepository;
+    private final UUID accountId;
+
+    @Getter
+    private UUID resolvedAgencyId;
+
+    @Getter
+    private boolean reservationFound;
+
+    public ReservationStatusTool(ReservationRepository reservationRepository, UUID accountId) {
+        this.reservationRepository = reservationRepository;
+        this.accountId = accountId;
+    }
+
+    @Tool(description = "Donne le statut de la réservation en cours du compte connecté. "
+            + "N'accepte aucun identifiant de réservation ou de compte : "
+            + "l'outil travaille uniquement pour le compte authentifié de la session.")
+    public String getCurrentReservationStatus() {
+        List<Reservation> reservations = reservationRepository.findByAccountId(this.accountId);
+        if (reservations.isEmpty()) {
+            this.reservationFound = false;
+            return "Aucune réservation en cours trouvée pour ce compte.";
+        }
+        Reservation reservation = reservations.getFirst();
+        this.reservationFound = true;
+        this.resolvedAgencyId = reservation.getAgency() != null ? reservation.getAgency().getId() : null;
+        return "Réservation %s, statut : %s.".formatted(reservation.getId(), reservation.getStatus());
+    }
+}
