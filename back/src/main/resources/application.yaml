@@ -15,5 +15,8 @@ spring:
     ollama:
       base-url: http://${OLLAMA_HOST}:11434
       chat:
-        options:
-          model: ${OLLAMA_MODEL}
+        model: ${OLLAMA_MODEL}
+    session:
+      repository:
+        jdbc:
+          initialize-schema: always
