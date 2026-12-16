@@ -3,6 +3,7 @@ package com.ycyw.chatbot.chatbot.service;
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.api.MemoryAdvisor;
@@ -20,6 +21,15 @@ import lombok.RequiredArgsConstructor;
 public class ChatbotOrchestrationService {
 
     private static final String UNRESOLVED_MARKER = "NON_RESOLU";
+
+    /**
+     * Petits modèles (ex. llama3.2:3b) hallucinant parfois un faux appel d'outil sous forme de
+     * texte brut (ex. {"name": "getPickupTime", "parameters": {}}) au lieu d'utiliser le vrai
+     * mécanisme de tool-calling ou de répondre NON_RESOLU. On détecte ce motif pour ne jamais
+     * exposer ce JSON inventé à l'utilisateur.
+     */
+    private static final Pattern FAKE_TOOL_CALL_PATTERN =
+            Pattern.compile("^\\s*\\{.*\"name\"\\s*:\\s*\".*\".*\"parameters\"\\s*:.*}\\s*$", Pattern.DOTALL);
 
     private final ChatClient chatClient;
 
@@ -57,11 +67,14 @@ public class ChatbotOrchestrationService {
         if (reply == null) {
             return false;
         }
+        if (FAKE_TOOL_CALL_PATTERN.matcher(reply.trim()).matches()) {
+            return true;
+        }
         String normalized = Normalizer.normalize(reply.trim(), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "")
                 .toUpperCase(Locale.ROOT)
                 .replaceAll("[^A-Z]", "");
-        return normalized.equals(UNRESOLVED_MARKER.replace("_", ""));
+        return normalized.contains(UNRESOLVED_MARKER.replace("_", ""));
     }
 
     private ChatResponse supportFallback() {

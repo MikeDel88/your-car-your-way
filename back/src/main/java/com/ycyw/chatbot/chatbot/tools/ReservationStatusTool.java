@@ -1,6 +1,8 @@
 package com.ycyw.chatbot.chatbot.tools;
 
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.ai.tool.annotation.Tool;
@@ -11,6 +13,9 @@ import com.ycyw.chatbot.chatbot.data.ReservationRepository;
 import lombok.Getter;
 
 public class ReservationStatusTool {
+
+    private static final DateTimeFormatter DATE_TIME_FORMATTER =
+            DateTimeFormatter.ofPattern("EEEE d MMMM yyyy 'à' HH'h'mm", Locale.FRENCH);
 
     private final ReservationRepository reservationRepository;
     private final UUID accountId;
@@ -26,10 +31,11 @@ public class ReservationStatusTool {
         this.accountId = accountId;
     }
 
-    @Tool(description = "Donne le statut de la réservation en cours du compte connecté. "
+    @Tool(description = "Donne le statut, la date/heure de retrait (début) et la date/heure de "
+            + "retour (fin) de la réservation en cours du compte connecté. "
             + "N'accepte aucun identifiant de réservation ou de compte : "
             + "l'outil travaille uniquement pour le compte authentifié de la session.")
-    public String getCurrentReservationStatus() {
+    public String getCurrentReservationDetails() {
         List<Reservation> reservations = reservationRepository.findByAccountId(this.accountId);
         if (reservations.isEmpty()) {
             this.reservationFound = false;
@@ -38,6 +44,10 @@ public class ReservationStatusTool {
         Reservation reservation = reservations.getFirst();
         this.reservationFound = true;
         this.resolvedAgencyId = reservation.getAgency() != null ? reservation.getAgency().getId() : null;
-        return "Réservation %s, statut : %s.".formatted(reservation.getId(), reservation.getStatus());
+        return "Réservation %s, statut : %s. Retrait prévu le %s. Retour prévu le %s.".formatted(
+                reservation.getId(),
+                reservation.getStatus(),
+                DATE_TIME_FORMATTER.format(reservation.getStartDate()),
+                DATE_TIME_FORMATTER.format(reservation.getEndDate()));
     }
 }

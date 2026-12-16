@@ -16,6 +16,8 @@ spring:
       base-url: http://${OLLAMA_HOST}:11434
       chat:
         model: ${OLLAMA_MODEL}
+        options:
+          temperature: 0.2
     session:
       repository:
         jdbc:
