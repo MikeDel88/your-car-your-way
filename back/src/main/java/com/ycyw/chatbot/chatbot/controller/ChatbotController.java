@@ -2,7 +2,6 @@ package com.ycyw.chatbot.chatbot.controller;
 
 import jakarta.validation.Valid;
 
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,7 +16,6 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/chatbot")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "http://localhost:4200")
 public class ChatbotController {
 
     private final ChatbotOrchestrationService orchestrationService;

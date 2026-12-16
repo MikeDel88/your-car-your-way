@@ -36,6 +36,8 @@ services:
             DB_PASSWORD: ${POSTGRES_PASSWORD}
             OLLAMA_HOST: ollama
             OLLAMA_MODEL: ${OLLAMA_MODEL}
+            JWT_SECRET: ${JWT_SECRET}
+            JWT_EXPIRATION: ${JWT_EXPIRATION}
         ports:
             - "8080:8080"
         depends_on:
