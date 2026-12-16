@@ -1,0 +1,67 @@
+<main class="flex h-dvh flex-col bg-gray-50">
+  <header class="flex items-center justify-between border-b border-gray-200 bg-white px-4 py-3">
+    <div class="flex items-center gap-3">
+      <app-logo />
+      <div>
+        <p class="text-sm font-semibold text-gray-900">Assistant Your Car Your Way</p>
+        <p class="text-xs text-gray-500">Connecté en tant que {{ accountName }}</p>
+      </div>
+    </div>
+    <button
+      type="button"
+      (click)="logout()"
+      class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-600 transition hover:bg-gray-100"
+    >
+      Déconnexion
+    </button>
+  </header>
+
+  <div class="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+    @if (messages().length === 0) {
+      <p class="mt-8 text-center text-sm text-gray-400">
+        Posez votre question sur vos réservations, nous sommes là pour vous aider.
+      </p>
+    }
+
+    @for (msg of messages(); track $index) {
+      <div class="flex" [class.justify-end]="msg.author === 'user'">
+        <p
+          class="max-w-[75%] whitespace-pre-wrap rounded-2xl px-4 py-2 text-sm"
+          [class.bg-blue-600]="msg.author === 'user'"
+          [class.text-white]="msg.author === 'user'"
+          [class.bg-white]="msg.author === 'bot'"
+          [class.text-gray-900]="msg.author === 'bot'"
+          [class.border]="msg.author === 'bot'"
+          [class.border-gray-200]="msg.author === 'bot'"
+        >
+          {{ msg.text }}
+        </p>
+      </div>
+    }
+
+    @if (sending()) {
+      <div class="flex">
+        <p class="max-w-[75%] rounded-2xl border border-gray-200 bg-white px-4 py-2 text-sm text-gray-400">
+          En train d'écrire…
+        </p>
+      </div>
+    }
+  </div>
+
+  <form class="flex gap-2 border-t border-gray-200 bg-white p-3" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+    <input
+      type="text"
+      formControlName="message"
+      placeholder="Écrivez votre message…"
+      autocomplete="off"
+      class="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+    />
+    <button
+      type="submit"
+      [disabled]="sending()"
+      class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      Envoyer
+    </button>
+  </form>
+</main>
