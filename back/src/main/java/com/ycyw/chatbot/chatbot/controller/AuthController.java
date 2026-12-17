@@ -16,7 +16,9 @@ import com.ycyw.chatbot.chatbot.dto.LoginRequest;
 import com.ycyw.chatbot.chatbot.security.JwtService;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @RestController
 @RequestMapping("/auth")
 @RequiredArgsConstructor
@@ -27,11 +29,17 @@ public class AuthController {
 
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+        log.info("Login attempt for email={}", request.email());
+
         Account account = accountRepository.findByEmail(request.email())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED, "No account found for this email"));
+                .orElseThrow(() -> {
+                    log.warn("Login failed: no account found for email={}", request.email());
+                    return new ResponseStatusException(
+                            HttpStatus.UNAUTHORIZED, "No account found for this email");
+                });
 
         String token = jwtService.generateToken(account.getId());
+        log.info("Login successful for accountId={}", account.getId());
         return new AuthResponse(token, account.getId(), account.getName());
     }
 }

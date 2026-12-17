@@ -15,7 +15,9 @@ import com.ycyw.chatbot.chatbot.dto.ChatResponse;
 import com.ycyw.chatbot.chatbot.tools.ReservationStatusTool;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ChatbotOrchestrationService {
@@ -38,6 +40,7 @@ public class ChatbotOrchestrationService {
     private final AgencyContactRepository agencyContactRepository;
 
     public ChatResponse handle(String conversationId, UUID accountId, String message) {
+        log.debug("Handling chat message for conversationId={}, accountId={}", conversationId, accountId);
         ReservationStatusTool tool = new ReservationStatusTool(reservationRepository, accountId);
 
         String reply = chatClient.prompt()
@@ -51,6 +54,7 @@ public class ChatbotOrchestrationService {
             return new ChatResponse(reply, null);
         }
 
+        log.info("Unresolved reply for conversationId={}, escalating", conversationId);
         UUID agencyId = tool.getResolvedAgencyId();
         if (agencyId != null) {
             return agencyContactRepository.findById(agencyId)
@@ -60,6 +64,7 @@ public class ChatbotOrchestrationService {
                             "agency_contact"))
                     .orElseGet(this::supportFallback);
         }
+        log.warn("No agency resolved for conversationId={}, falling back to support", conversationId);
         return supportFallback();
     }
 
