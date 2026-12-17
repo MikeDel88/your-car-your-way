@@ -2,7 +2,7 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { routes } from './app.routes';
-import { authInterceptor } from './shared/interceptors/auth.interceptor';
+import { authInterceptor } from './features/identity/auth.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
