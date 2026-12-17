@@ -3,7 +3,9 @@ export interface ChatResponse {
   escalation: string | null;
 }
 
+export type ChatAuthor = 'user' | 'ai' | 'agency';
+
 export interface ChatMessage {
-  author: 'user' | 'bot';
+  author: ChatAuthor;
   text: string;
 }

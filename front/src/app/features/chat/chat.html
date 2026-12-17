@@ -24,15 +24,34 @@
     }
 
     @for (msg of messages(); track $index) {
-      <div class="flex" [class.justify-end]="msg.author === 'user'">
+      <div class="flex flex-col" [class.items-end]="isOwnMessage(msg.author)">
+        @if (!isOwnMessage(msg.author)) {
+          <span
+            class="mb-1 flex items-center gap-1 px-1 text-xs font-medium"
+            [class.text-blue-600]="msg.author === 'ai'"
+            [class.text-emerald-600]="msg.author === 'agency'"
+            [class.text-gray-500]="msg.author === 'user'"
+          >
+            @switch (msg.author) {
+              @case ('ai') { 🤖 }
+              @case ('agency') { 🏢 }
+              @default { 🧑 }
+            }
+            {{ authorLabel(msg.author) }}
+          </span>
+        }
         <p
           class="max-w-[75%] whitespace-pre-wrap rounded-2xl px-4 py-2 text-sm"
-          [class.bg-blue-600]="msg.author === 'user'"
-          [class.text-white]="msg.author === 'user'"
-          [class.bg-white]="msg.author === 'bot'"
-          [class.text-gray-900]="msg.author === 'bot'"
-          [class.border]="msg.author === 'bot'"
-          [class.border-gray-200]="msg.author === 'bot'"
+          [class.bg-blue-600]="isOwnMessage(msg.author)"
+          [class.text-white]="isOwnMessage(msg.author)"
+          [class.bg-white]="!isOwnMessage(msg.author) && msg.author === 'ai'"
+          [class.text-gray-900]="!isOwnMessage(msg.author) && msg.author !== 'ai'"
+          [class.border]="!isOwnMessage(msg.author) && msg.author === 'ai'"
+          [class.border-gray-200]="!isOwnMessage(msg.author) && (msg.author === 'ai' || msg.author === 'user')"
+          [class.bg-gray-100]="!isOwnMessage(msg.author) && msg.author === 'user'"
+          [class.bg-emerald-50]="!isOwnMessage(msg.author) && msg.author === 'agency'"
+          [class.border-emerald-200]="!isOwnMessage(msg.author) && msg.author === 'agency'"
+          [class.border-2]="!isOwnMessage(msg.author) && msg.author === 'agency'"
         >
           {{ msg.text }}
         </p>
@@ -40,7 +59,8 @@
     }
 
     @if (sending()) {
-      <div class="flex">
+      <div class="flex flex-col">
+        <span class="mb-1 flex items-center gap-1 px-1 text-xs font-medium text-blue-600">🤖 Assistant IA</span>
         <p class="max-w-[75%] rounded-2xl border border-gray-200 bg-white px-4 py-2 text-sm text-gray-400">
           En train d'écrire…
         </p>
