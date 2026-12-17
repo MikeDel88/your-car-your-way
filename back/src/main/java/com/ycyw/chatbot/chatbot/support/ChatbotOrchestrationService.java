@@ -40,7 +40,8 @@ public class ChatbotOrchestrationService {
 
     public ChatResponse handle(String conversationId, UUID accountId, String message) {
         log.debug("Handling chat message for conversationId={}, accountId={}", conversationId, accountId);
-        ReservationStatusTool tool = new ReservationStatusTool(reservationRepository, accountId);
+        ReservationStatusTool tool =
+                new ReservationStatusTool(reservationRepository, agencyContactRepository, accountId);
 
         String reply = chatClient.prompt()
                 .user(message)
