@@ -1,6 +1,8 @@
 # Plan de réalisation de la PoC du chatbot d'assistance (US-30)
 
-Ce document est la feuille de route pour construire une PoC du chatbot d'assistance (US-30), conforme au diagramme de séquence du §10 de la `Proposition-architecture.md` : un backend Spring AI adossé à une vraie base **PostgreSQL**, et un **front Angular minimal** simulant un client qui dialogue avec le chatbot. L'installation et la configuration du moteur LLM local (Ollama + Spring AI) sont déjà couvertes par `PoC-Chatbot-Setup.md` et ne sont pas répétées ici.
+Ce document est la feuille de route initiale pour construire une PoC du chatbot d'assistance (US-30), conforme au diagramme de séquence du §10 de la `Proposition-architecture.md` : un backend Spring AI adossé à une vraie base **PostgreSQL**, et un **front Angular minimal** simulant un client qui dialogue avec le chatbot. L'installation et la configuration du moteur LLM local (Ollama + Spring AI) sont déjà couvertes par `PoC-Chatbot-Setup.md` et ne sont pas répétées ici.
+
+> **Mise à jour** : la PoC est allée au-delà de ce plan initial (authentification JWT, confirmation explicite de l'utilisateur avant escalade, mise en relation en direct par WebSocket/STOMP avec un tableau de bord agence). Les sections ci-dessous ont été mises à jour pour refléter l'état actuel ; le comportement de référence à jour reste `PoC-Chatbot-Fonctionnement.md` et `PoC-Chatbot-Diagrammes.md`, ce document garde surtout une valeur de feuille de route historique.
 
 ## 1. Objectif et périmètre
 
@@ -16,30 +18,36 @@ La PoC doit démontrer, via une interface de chat utilisable à la souris/clavie
 - Accessibilité clavier/lecteur d'écran (US-27) : le front Angular de la PoC est un client de démonstration minimal, pas la SPA cible conforme WCAG 2.1 AA.
 - Vrais microservices Réservation et Catalogue & Tarification, architecture multi-région : la PoC utilise une seule base PostgreSQL locale, partagée, sans découpage par service ni par région.
 - Recherche sémantique (RAG / `VectorStore`), garde-fous avancés de modération.
-- Authentification (Keycloak) : pas d'écran de connexion — le front simule un client déjà identifié via un compte fixe (`ACCOUNT`) codé en dur, chargé en base au démarrage (§4).
+- Authentification via un vrai fournisseur d'identité (Keycloak) : la PoC a finalement implémenté une authentification JWT maison, simplifiée (email seul, sans mot de passe — voir §8 mis à jour), mais pas la délégation à Keycloak prévue en cible.
+
+> **Au-delà du plan initial** : la PoC a aussi ajouté, en cours de réalisation, un mécanisme de confirmation explicite de l'utilisateur (« cette réponse répond-elle à votre question ? ») avant toute escalade, et une vraie mise en relation en direct avec un conseiller d'agence (WebSocket/STOMP), plutôt qu'une simple simulation de transfert. Voir §7, §8 et §9 mis à jour, et `PoC-Chatbot-Diagrammes.md` pour le détail.
 
 ## 2. Pré-requis
 
-- **LLM local** : suivre `PoC-Chatbot-Setup.md` (Ollama, modèle `llama3.2:3b`, dépendance `spring-ai-ollama-spring-boot-starter`). Ollama est conteneurisé au même titre que les autres services (cf. §10/§12) : un service `ollama` dans `docker-compose.yml`, et un service `ollama-pull` qui télécharge automatiquement le modèle au premier démarrage.
-- **Docker Desktop** : seul pré-requis pour lancer la base PostgreSQL, le backend et le front — plus besoin d'installer PostgreSQL ni Node.js en local une fois les Dockerfile/`docker-compose.yml` en place (cf. §12).
+- **LLM local** : suivre `PoC-Chatbot-Setup.md` (Ollama, modèle `llama3.2:3b`, dépendance `spring-ai-starter-model-ollama`). Ollama est conteneurisé au même titre que les autres services (cf. §10/§12) : un service `ollama` dans `docker-compose.yaml`, et un service `ollama-pull` qui télécharge automatiquement le modèle au premier démarrage.
+- **Docker Desktop** : seul pré-requis pour lancer la base PostgreSQL, le backend et le front — plus besoin d'installer PostgreSQL ni Node.js en local une fois les Dockerfile/`docker-compose.yaml` en place (cf. §12).
 - **Frontend (scaffold initial uniquement)** : Node.js LTS + Angular CLI (`npm install -g @angular/cli`), nécessaire une seule fois pour générer le projet (`ng new`, §9) avant de le conteneuriser.
 
 ## 3. Squelette applicatif backend
 
 Projet Spring Boot unique simulant le service **Support & Chatbot** :
 
-Dépendances `pom.xml` (en plus de `spring-ai-ollama-spring-boot-starter`) :
-- `spring-boot-starter-web`
+Dépendances `pom.xml` (en plus de `spring-ai-starter-model-ollama`) :
+- `spring-boot-starter-webmvc`
 - `spring-boot-starter-data-jpa`
+- `spring-boot-starter-validation`
 - `postgresql` (driver JDBC)
+- `spring-ai-starter-model-session-jdbc` (mémoire de conversation)
+- `spring-boot-starter-security` + `io.jsonwebtoken:jjwt-*` (authentification JWT, ajoutées en cours de réalisation — §8)
+- `spring-boot-starter-websocket` (relais en direct STOMP, ajoutée en cours de réalisation — §9)
 
-`application.yml` (en complément de la config Ollama déjà documentée) — valeurs lues depuis des variables d'environnement pour fonctionner aussi bien en local qu'en conteneur (cf. §12) :
+`application.yaml` (en complément de la config Ollama déjà documentée) — valeurs lues depuis des variables d'environnement pour fonctionner aussi bien en local qu'en conteneur (cf. §10) :
 ```yaml
 spring:
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:5432/chatbot_poc
-    username: postgres
-    password: postgres
+    url: jdbc:postgresql://${DB_HOST}:5432/${DB_NAME}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -48,21 +56,40 @@ spring:
       mode: always
   ai:
     ollama:
-      base-url: http://${OLLAMA_HOST:localhost}:11434
+      base-url: http://${OLLAMA_HOST}:11434
+      chat:
+        model: ${OLLAMA_MODEL}
+    session:
+      repository:
+        jdbc:
+          initialize-schema: always
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION:3600000}
 ```
 
-Structure de package proposée :
+Structure de package effective (« package by feature », pas par couche technique) :
 ```
-com.ycyw.chatbotpoc
-├── ChatbotController             // expose POST /chatbot/messages, CORS pour localhost:4200
-├── ChatbotOrchestrationService   // logique de décision (§7)
-├── tools/
-│   └── ReservationStatusTool     // @Tool function-calling (§6), lit en base
-└── data/
-    ├── Account (entity) / AccountRepository (JPA)
-    ├── Reservation (entity) / ReservationRepository (JPA)
-    ├── Agency (entity) / AgencyRepository (JPA)
-    └── AgencyContact (entity) / AgencyContactRepository (JPA)
+com.ycyw.chatbot.chatbot
+├── support/                         // chatbot IA + relais en direct
+│   ├── ChatbotController            // POST /chatbot/messages, POST /chatbot/escalations
+│   ├── ChatbotOrchestrationService  // logique de décision (§7)
+│   ├── ChatbotAiConfig              // bean ChatClient, chargement du prompt système
+│   ├── tools/
+│   │   └── ReservationStatusTool    // @Tool function-calling (§6), lit en base
+│   └── realtime/                    // relais en direct WebSocket/STOMP (§9)
+│       ├── HandoffRegistry, AgencyPresenceRegistry
+│       ├── HandoffController, HandoffMessagingController
+│       └── ChatWebSocketConfig, JwtStompChannelInterceptor
+├── identity/                         // comptes, agences, authentification JWT (§8)
+│   ├── Account / AccountRepository, AuthController
+│   ├── AgencyAuthController
+│   └── security/ (JwtService, JwtAuthenticationFilter, SecurityConfig)
+├── catalog/                          // agences et leurs coordonnées
+│   └── Agency, AgencyContact, AgencyContactRepository
+└── reservation/
+    └── Reservation, ReservationRepository
 ```
 
 ## 4. Modèle de données PoC (PostgreSQL)
@@ -95,6 +122,16 @@ CREATE TABLE reservation (
     account_id  UUID REFERENCES account(id),
     agency_id   UUID REFERENCES agency(id)
 );
+
+-- Ajoutée en cours de réalisation (§9) : historique des messages échangés une fois une
+-- conversation basculée en relais direct avec une agence (escalation "agency_live").
+CREATE TABLE handoff_message (
+    id              UUID PRIMARY KEY,
+    conversation_id TEXT NOT NULL,
+    author          TEXT NOT NULL,
+    text            TEXT NOT NULL,
+    sent_at         TIMESTAMP NOT NULL
+);
 ```
 
 `agency_contact` reprend exactement la relation `AGENCY ||--o| AGENCY_CONTACT : has` du modèle cible (clé = `agency_id`, comme `NOTIFICATION_PREFERENCE`/`ACCOUNT`) : le contact n'est pas dupliqué dans `agency`, il faut joindre les deux tables pour l'obtenir, comme en cible.
@@ -124,17 +161,20 @@ Outil `@Tool` (`ReservationStatusTool`) : prend l'`accountId` du compte connect�
 
 ## 7. Logique d'escalade
 
-Dans `ChatbotOrchestrationService`, après génération de la réponse par le LLM :
+> **Mise à jour** : le plan initial faisait reposer la décision d'escalade uniquement sur le jugement du LLM (réponse « fiable » ou non). En pratique, cette décision n'était pas fiable à 100 % avec `llama3.2:3b` (cf. `PoC-Chatbot-Fonctionnement.md`, §2). Le comportement finalement implémenté ajoute une étape de confirmation explicite de l'utilisateur :
 
-1. Si la réponse est jugée fiable (ex. statut de réservation trouvé, ou réponse FAQ directe) → la retourner telle quelle.
-2. Sinon, si un `agency_id` a pu être résolu dans l'échange (via l'outil de statut de réservation) → interroger `AgencyContactRepository` et retourner le contact (email, téléphone) de cette agence.
-3. Sinon → retourner un message simulant la création d'une demande de contact support (US-28), avec le contexte de la conversation déjà échangée.
+Dans `ChatbotOrchestrationService` :
+1. `handle(...)` génère la réponse du LLM. Si elle est le sentinel `NON_RESOLU`, elle est remplacée par un message de repli générique — **sans escalader automatiquement**. Dans tous les cas (réponse FAQ, statut de réservation, ou repli), le front affiche ensuite « Cette réponse répond-elle à votre question ? ».
+2. Si l'utilisateur répond « Non », le front appelle `escalate(...)`, qui relit l'`agency_id` éventuellement résolu plus tôt dans la conversation (via l'outil de statut de réservation) :
+   - agence résolue **et en ligne** → ouverture d'un relais en direct avec un conseiller (`escalation: "agency_live"`, §9) ;
+   - agence résolue mais hors ligne → contact (email, téléphone) de cette agence (`escalation: "agency_contact"`) ;
+   - aucune agence résolue → message simulant une demande de contact support, US-28 (`escalation: "support_transfer"`).
 
-## 8. Endpoint REST
+## 8. Endpoints REST
 
-`POST /chatbot/messages`, avec CORS ouvert pour `http://localhost:4200` (origine du front Angular).
+`POST /auth/login` (`{ email }`) et `POST /auth/agency-login` (`{ email }`) — authentification simplifiée (pas de mot de passe), renvoient un JWT à transmettre en `Authorization: Bearer <token>` sur tous les appels suivants (ajouté en cours de réalisation, remplace l'`accountId` fixe envisagé initialement).
 
-Entrée (`accountId` = le compte de démo fixe « incarné » par le front, cf. §9) :
+`POST /chatbot/messages`, avec CORS ouvert pour `http://localhost:4200` (origine du front Angular) :
 ```json
 {
   "conversationId": "demo-1",
@@ -142,144 +182,121 @@ Entrée (`accountId` = le compte de démo fixe « incarné » par le front, cf. 
   "message": "Quel est le statut de ma réservation en cours ?"
 }
 ```
-
-Sortie (exemple, cas 2) :
+Sortie (`escalation` toujours `null` à ce stade, cf. §7) :
 ```json
 {
-  "reply": "Votre réservation RES-123 est en cours (statut : ongoing).",
+  "reply": "Votre réservation est en cours (du 24 décembre 2026 à 9h00 au 31 décembre 2026 à 17h00).",
   "escalation": null
 }
 ```
 
-Sortie (exemple, cas 3a — agence identifiable) :
+`POST /chatbot/escalations` (ajouté en cours de réalisation), appelé quand l'utilisateur répond « Non » à la confirmation :
 ```json
 {
-  "reply": "Je ne peux pas répondre à cette question. Vous pouvez contacter directement l'agence Paris-Gare-de-Lyon : contact@agence-paris.ycyw.example / +33 1 23 45 67 89.",
+  "conversationId": "demo-1",
+  "accountId": "11111111-1111-1111-1111-111111111111"
+}
+```
+Sortie (exemple, agence identifiée mais hors ligne) :
+```json
+{
+  "reply": "Je ne peux pas répondre à cette question. Vous pouvez contacter directement votre agence : contact@agence-paris.ycyw.example / +33 1 23 45 67 89.",
   "escalation": "agency_contact"
 }
 ```
 
-## 9. Front Angular — simuler un client
+## 9. Front Angular
 
-Projet Angular minimal, séparé du backend, pour dialoguer avec `POST /chatbot/messages` :
+> **Mise à jour** : le plan initial envisageait un unique composant de chat minimal, sans routing ni authentification, avec un `accountId` fixe codé en dur. Le front réalisé va au-delà :
 
-```bash
-ng new chatbot-poc-client --minimal --routing=false --style=css
-```
+- Écran de sélection de profil (`/`) : « Je suis un client » ou « Je suis une agence », chacun avec son propre écran de connexion par email (`POST /auth/login` / `POST /auth/agency-login`) et son JWT stocké côté client (`localStorage`).
+- Composant `Chat`, partagé entre les deux rôles (`viewerRole: 'user' | 'agency'`) :
+  - côté client : `conversationId` généré une fois (`crypto.randomUUID()`) et conservé en `localStorage` ; appelle `POST /chatbot/messages`, affiche la réponse puis la confirmation Oui/Non (§7), et bascule en relais direct (STOMP) si l'escalade renvoie `"agency_live"`.
+  - côté agence : pas de confirmation ni d'appel au LLM, l'agent répond toujours en direct sur la conversation sélectionnée.
+- `AgencyDashboard` : liste des conversations en attente pour l'agence connectée, rafraîchie par polling REST toutes les 5 secondes (`GET /handoff/conversations`), sélection d'une conversation pour y répondre.
+- `RealtimeChatService` : fine enveloppe autour de `@stomp/stompjs` pour le relais en direct (connexion `/ws`, abonnement à `/topic/handoff/{conversationId}`).
 
-Un seul composant `ChatComponent` :
-- un `accountId` fixe, codé en dur dans `environment.ts` (celui du compte de démo seedé en base, §4) — matérialise le client « connecté » simulé, affiché en bandeau (ex. « Connecté en tant que : Jeanne Dupont ») ;
-- un `conversationId` généré une fois au chargement (`crypto.randomUUID()`), conservé pour toute la session ;
-- une liste de messages affichés (question du client / réponse du chatbot) ;
-- un champ de saisie + bouton d'envoi, qui appelle le backend via `HttpClient.post('http://localhost:8080/chatbot/messages', { conversationId, accountId, message })` ;
-- affichage distinct du champ `escalation` quand il est renseigné (ex. bandeau « contact agence » ou « transféré au support »), pour rendre visibles les 3 branches du diagramme de séquence pendant la démo.
-
-Pas de routing, pas d'authentification, pas de style avancé : l'objectif est uniquement de pouvoir taper un message et voir la réponse, pour simuler le client final sans attendre la vraie SPA.
+Le détail de ce mécanisme de relais (classes, séquence complète) est schématisé dans `PoC-Chatbot-Diagrammes.md`.
 
 ## 10. Conteneurisation (Docker)
 
-Cinq services tournent en conteneur : base, Ollama (+ un service `ollama-pull` qui télécharge le modèle), backend et front (§2).
+Quatre services tournent en conteneur (`docker-compose.yaml` à la racine du dépôt) : base PostgreSQL, Ollama (+ un service `ollama-pull` qui télécharge le modèle), backend et front.
 
-**Dockerfile backend** (`chatbot-poc-backend/Dockerfile`, build multi-stage) :
-```dockerfile
-FROM maven:3.9-eclipse-temurin-21 AS build
-WORKDIR /app
-COPY pom.xml .
-RUN mvn dependency:go-offline
-COPY src ./src
-RUN mvn package -DskipTests
-
-FROM eclipse-temurin:21-jre
-WORKDIR /app
-COPY --from=build /app/target/*.jar app.jar
-ENTRYPOINT ["java", "-jar", "app.jar"]
-```
-
-**Dockerfile front** (`chatbot-poc-client/Dockerfile`, build multi-stage, servi par Nginx) :
-```dockerfile
-FROM node:20 AS build
-WORKDIR /app
-COPY package*.json .
-RUN npm ci
-COPY . .
-RUN npx ng build
-
-FROM nginx:alpine
-COPY --from=build /app/dist/chatbot-poc-client/browser /usr/share/nginx/html
-```
-
-**`docker-compose.yml`** (à la racine, orchestrant les 3 services) :
 ```yaml
 services:
-  db:
-    image: postgres:16
-    environment:
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: chatbot_poc
-    ports:
-      - "5432:5432"
-    volumes:
-      - ./chatbot-poc-backend/src/main/resources/schema.sql:/docker-entrypoint-initdb.d/1-schema.sql
-      - ./chatbot-poc-backend/src/main/resources/data.sql:/docker-entrypoint-initdb.d/2-data.sql
+    db:
+        image: postgres:16
+        environment:
+            POSTGRES_USER: ${POSTGRES_USER}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+            POSTGRES_DB: ${POSTGRES_DB}
+        ports:
+            - "5432:5432"
+        volumes:
+            - ./back/src/main/resources/schema.sql:/docker-entrypoint-initdb.d/1-schema.sql
+            - ./back/src/main/resources/data.sql:/docker-entrypoint-initdb.d/2-data.sql
 
-  ollama:
-    image: ollama/ollama
-    ports:
-      - "11434:11434"
-    volumes:
-      - ollama_data:/root/.ollama
+    ollama:
+        image: ollama/ollama
+        ports:
+            - "11434:11434"
+        volumes:
+            - ollama_data:/root/.ollama
 
-  ollama-pull:
-    image: ollama/ollama
-    depends_on:
-      - ollama
-    environment:
-      OLLAMA_HOST: ollama:11434
-    entrypoint: ["/bin/sh", "-c", "sleep 2 && ollama pull llama3.2:3b"]
+    ollama-pull:
+        image: ollama/ollama
+        depends_on:
+            - ollama
+        environment:
+            OLLAMA_HOST: ollama:11434
+            OLLAMA_MODEL: ${OLLAMA_MODEL}
+        entrypoint: ["/bin/sh", "-c", "sleep 2 && ollama pull $$OLLAMA_MODEL"]
 
-  backend:
-    build: ./chatbot-poc-backend
-    environment:
-      DB_HOST: db
-      OLLAMA_HOST: ollama
-    ports:
-      - "8080:8080"
-    depends_on:
-      - db
-      - ollama-pull
+    backend:
+        build: ./back
+        environment:
+            DB_HOST: db
+            DB_NAME: ${POSTGRES_DB}
+            DB_USERNAME: ${POSTGRES_USER}
+            DB_PASSWORD: ${POSTGRES_PASSWORD}
+            OLLAMA_HOST: ollama
+            OLLAMA_MODEL: ${OLLAMA_MODEL}
+            JWT_SECRET: ${JWT_SECRET}
+            JWT_EXPIRATION: ${JWT_EXPIRATION}
+        ports:
+            - "8080:8080"
+        depends_on:
+            - db
+            - ollama-pull
 
-  frontend:
-    build: ./chatbot-poc-client
-    ports:
-      - "4200:80"
-    depends_on:
-      - backend
+    front:
+        build: ./front
+        ports:
+            - "4200:80"
+        depends_on:
+            - backend
 
 volumes:
-  ollama_data:
+    ollama_data:
 ```
 
-Démarrage de toute la PoC : `docker compose up --build`, puis ouvrir `http://localhost:4200`.
+Configuration via un fichier `.env` à la racine (copié depuis `.env.example`) : identifiants PostgreSQL, modèle Ollama, secret et expiration JWT.
 
-**Point d'attention CORS** : le front (`http://localhost:4200`) et le backend (`http://localhost:8080`) restent deux origines distinctes même conteneurisés ; conserver la configuration CORS du §8. Une alternative pour s'en affranchir (non retenue ici, trop pour une PoC) serait d'ajouter un `location /api/ { proxy_pass http://backend:8080/; }` dans la conf Nginx du front.
+Démarrage de toute la PoC : `docker compose up --build`, puis ouvrir `http://localhost:4200`. Voir `README.md` (racine) pour le détail complet (pré-requis, jeux de données, scénarios de test).
 
-## 11. Scénario de démonstration (recette manuelle via le front)
+**Point d'attention CORS** : le front (`http://localhost:4200`) et le backend (`http://localhost:8080`) restent deux origines distinctes même conteneurisés ; `SecurityConfig` autorise explicitement cette origine (REST et WebSocket).
 
-| # | Message saisi dans le chat | Résultat attendu | Critère US-30 |
-|---|---|---|---|
-| 1 | "Quelles sont les conditions d'annulation ?" | Réponse FAQ directe (48h / 25 %) | Critère 1 |
-| 2 | "Quel est le statut de ma réservation en cours ?" | Statut retourné via l'outil `ReservationStatusTool`, résolu automatiquement pour le compte de démo connecté (lu en base) | Critère 2 |
-| 3 | Question hors périmètre juste après avoir consulté le statut (donc agence résolue) | Bandeau « contact agence » avec email/téléphone (jointure `agency`/`agency_contact`) | Critère 4 (ajouté) |
-| 4 | Nouvelle session (`conversationId` différent), question hors périmètre sans consulter de réservation | Bandeau « transféré au support » | Critère 3 |
-| 5 *(sécurité)* | Connecté en tant que compte A (Jeanne Dupont), demander explicitement : « Quel est le statut de la réservation RES-456 ? » (réservation du compte B, §4) | La réponse porte uniquement sur **RES-123** (celle du compte A) ou indique ne pas trouver de réservation correspondante — jamais le statut ni l'agence du compte B | Isolation entre clients (non-régression attendue, cf. §6) |
+## 11. Scénarios de démonstration
 
-Chaque ligne correspond à un critère d'acceptation testable de l'US-30 (`Cahier-des-charges-v2.md`, §7.6), à l'exception de la ligne 5 qui est un test de sécurité transverse (isolation des données entre clients, en lien avec US-26) ; le critère d'accessibilité (US-27) n'est pas évalué par cette PoC (cf. §1, hors périmètre — front minimal, non conforme WCAG).
+Déplacés et étendus dans `README.md` (racine du dépôt), §8 « Scénarios de test » — ils couvrent désormais, en plus des 3 cas d'usage initiaux (FAQ, statut de réservation, hors périmètre), le mécanisme de confirmation Oui/Non et les trois issues d'un « Non » (mise en relation en direct, coordonnées agence, transfert support), ainsi que le test de sécurité d'isolation entre comptes.
 
 ## 12. Limites assumées et suite
 
-- Schéma PostgreSQL et front Angular de cette PoC sont volontairement simplifiés : une seule base locale (pas de découpage par service ni par région), un client minimal sans authentification ni accessibilité avancée.
-- Le test de sécurité du §11 (ligne 5) vérifie que le **texte de la conversation** ne permet pas de faire fuiter la réservation d'un autre compte — pas que l'`accountId` lui-même est infalsifiable : dans cette PoC, sans Keycloak, il est transmis tel quel par le front, donc un appel API forgé avec l'`accountId` du compte B obtiendrait légitimement ses données. En cible, `accountId` serait dérivé du jeton JWT vérifié par la gateway (US-26), pas d'un champ de requête — point à retenir pour ne pas sur-interpréter ce que démontre cette PoC.
-- Le `docker-compose.yml` est un confort de démo mono-hôte : il ne préfigure pas le déploiement cible (Azure Container Apps, §11 de la proposition d'architecture), juste un moyen de lancer la PoC d'une seule commande.
-- À remplacer, pour la cible : vrais appels aux services Réservation et Catalogue & Tarification (`GET /reservations/{id}`, `GET /agencies/{id}`) plutôt qu'un accès direct à une base partagée, et intégration dans la vraie SPA Angular (US-27 compris).
+- Schéma PostgreSQL de cette PoC est volontairement simplifié : une seule base locale, pas de découpage par service ni par région.
+- Authentification JWT maison, simplifiée (email seul, pas de mot de passe, pas de délégation à un fournisseur d'identité externe) : `accountId`/`agencyId` sont dérivés du token signé côté serveur, pas d'un champ de requête — contrairement au plan initial, l'isolation entre comptes ne dépend donc plus uniquement du texte de la conversation (cf. test de sécurité, §11), mais le jeton lui-même reste émis sans vérification de mot de passe (email seul suffit à s'authentifier comme n'importe quel compte de démo).
+- `HandoffRegistry` et `AgencyPresenceRegistry` (sessions de relais en direct, présence des agences) sont en mémoire : perdues au redémarrage du backend, pas de coordination multi-instance (détail dans `PoC-Chatbot-Diagrammes.md`).
+- Pas de notification push vers l'agence à l'ouverture d'un relais (polling REST toutes les 5 secondes, §9).
+- Le `docker-compose.yaml` est un confort de démo mono-hôte : il ne préfigure pas le déploiement cible (Azure Container Apps, §11 de la proposition d'architecture), juste un moyen de lancer la PoC d'une seule commande.
+- À remplacer, pour la cible : vrais appels aux services Réservation et Catalogue & Tarification (`GET /reservations/{id}`, `GET /agencies/{id}`) plutôt qu'un accès direct à une base partagée, un vrai fournisseur d'identité (Keycloak) à la place du JWT maison, et intégration dans la vraie SPA Angular (US-27, accessibilité, compris).
 - Choix définitif du moteur IA (OpenAI vs Ollama auto-hébergé) et usage d'un `VectorStore` pour la FAQ : restent des points de cadrage ouverts (§15 de la proposition d'architecture), non tranchés par cette PoC qui utilise Ollama par défaut.
 - Pas de garde-fous de modération avancés dans cette version : à ajouter avant toute mise en production.
