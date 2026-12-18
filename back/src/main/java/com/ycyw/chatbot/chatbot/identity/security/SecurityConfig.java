@@ -32,8 +32,11 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/auth/login").permitAll()
+                .requestMatchers("/auth/login", "/auth/agency-login").permitAll()
                 .requestMatchers("/agencies/**").permitAll()
+                .requestMatchers("/ws/**").permitAll()
+                .requestMatchers("/handoff/conversations/*/messages").authenticated()
+                .requestMatchers("/handoff/**").hasRole("AGENCY")
                 .anyRequest().authenticated())
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();

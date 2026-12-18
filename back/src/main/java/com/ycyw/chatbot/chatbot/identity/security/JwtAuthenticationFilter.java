@@ -18,6 +18,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import com.ycyw.chatbot.chatbot.identity.PrincipalType;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -40,9 +42,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith(BEARER_PREFIX)) {
             String token = header.substring(BEARER_PREFIX.length());
             try {
-                UUID accountId = jwtService.extractAccountId(token);
+                UUID id = jwtService.extractAccountId(token);
+                PrincipalType type = jwtService.extractPrincipalType(token);
+                String role = type == PrincipalType.AGENCY ? "ROLE_AGENCY" : "ROLE_USER";
                 var authentication = new UsernamePasswordAuthenticationToken(
-                        accountId, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
+                        id, null, List.of(new SimpleGrantedAuthority(role)));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (JwtException | IllegalArgumentException ex) {
                 log.warn("Invalid JWT token on request {} {}: {}",

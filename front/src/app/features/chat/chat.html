@@ -4,7 +4,7 @@
       <app-logo />
       <div>
         <p class="text-sm font-semibold text-gray-900">Assistant Your Car Your Way</p>
-        <p class="text-xs text-gray-500">Connecté en tant que {{ accountName }}</p>
+        <p class="text-xs text-gray-500">Connecté en tant que {{ displayName() }}</p>
       </div>
     </div>
     <button
@@ -55,6 +55,25 @@
         >
           {{ msg.text }}
         </p>
+        @if (msg.awaitingFeedback && !liveMode()) {
+          <div class="mt-1 flex items-center gap-2 px-1">
+            <span class="text-xs text-gray-500">Cette réponse répond-elle à votre question ?</span>
+            <button
+              type="button"
+              (click)="onFeedback(msg, 'yes')"
+              class="rounded-lg border border-gray-300 px-2 py-1 text-xs font-medium text-gray-600 transition hover:bg-gray-100"
+            >
+              Oui
+            </button>
+            <button
+              type="button"
+              (click)="onFeedback(msg, 'no')"
+              class="rounded-lg border border-gray-300 px-2 py-1 text-xs font-medium text-gray-600 transition hover:bg-gray-100"
+            >
+              Non
+            </button>
+          </div>
+        }
       </div>
     }
 

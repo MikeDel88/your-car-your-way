@@ -30,4 +30,14 @@ public class ChatbotController {
                 request.conversationId(), response.escalation());
         return response;
     }
+
+    @PostMapping("/escalations")
+    public ChatResponse postEscalation(@Valid @RequestBody EscalationRequest request) {
+        log.info("Escalation request: conversationId={}, accountId={}",
+                request.conversationId(), request.accountId());
+        ChatResponse response = orchestrationService.escalate(request.conversationId(), request.accountId());
+        log.info("Escalation response for conversationId={}: escalation={}",
+                request.conversationId(), response.escalation());
+        return response;
+    }
 }

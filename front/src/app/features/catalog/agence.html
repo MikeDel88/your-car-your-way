@@ -4,37 +4,38 @@
 
     <app-logo />
     <h1 class="mt-4 text-xl font-semibold text-gray-900">Espace agence</h1>
-    <p class="mt-1 text-sm text-gray-500">Choisissez votre agence pour continuer</p>
+    <p class="mt-1 text-sm text-gray-500">Renseignez l'adresse email de contact de votre agence pour continuer</p>
 
-    @if (submitted()) {
-      <p class="mt-6 rounded-lg bg-green-50 p-3 text-sm text-green-700">
-        Merci, nous avons bien reçu votre agence.
-      </p>
-    } @else {
-      <form class="mt-6 space-y-2" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
-        <label for="agencyId" class="block text-sm font-medium text-gray-700">Agence</label>
-        <select
-          id="agencyId"
-          formControlName="agencyId"
-          class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
-          <option value="" disabled>Sélectionnez une agence</option>
-          @for (agency of agencies.value(); track agency.id) {
-            <option [value]="agency.id">{{ agency.name }}</option>
+    <form class="mt-6 space-y-2" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+      <label for="email" class="block text-sm font-medium text-gray-700">Adresse email</label>
+      <input
+        id="email"
+        type="email"
+        formControlName="email"
+        placeholder="contact@agence.exemple.com"
+        class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+      />
+
+      @if (form.controls.email.invalid && form.controls.email.touched) {
+        <p class="text-sm text-red-600">
+          @if (form.controls.email.hasError('required')) {
+            L'adresse email est requise.
+          } @else if (form.controls.email.hasError('email')) {
+            Veuillez saisir une adresse email valide.
           }
-        </select>
+        </p>
+      }
 
-        @if (form.controls.agencyId.invalid && form.controls.agencyId.touched) {
-          <p class="text-sm text-red-600">Veuillez sélectionner une agence.</p>
-        }
+      @if (loginError()) {
+        <p class="text-sm text-red-600">Aucune agence ne correspond à cette adresse email.</p>
+      }
 
-        <button
-          type="submit"
-          class="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-        >
-          Valider
-        </button>
-      </form>
-    }
+      <button
+        type="submit"
+        class="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+      >
+        Valider
+      </button>
+    </form>
   </app-form-card>
 </app-page-container>

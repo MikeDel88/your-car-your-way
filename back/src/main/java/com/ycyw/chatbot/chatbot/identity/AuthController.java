@@ -34,7 +34,7 @@ public class AuthController {
                             HttpStatus.UNAUTHORIZED, "No account found for this email");
                 });
 
-        String token = jwtService.generateToken(account.getId());
+        String token = jwtService.generateToken(account.getId(), PrincipalType.CLIENT);
         log.info("Login successful for accountId={}", account.getId());
         return new AuthResponse(token, account.getId(), account.getName());
     }
